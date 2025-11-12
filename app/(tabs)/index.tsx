@@ -1,98 +1,114 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
-
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
 import { Link } from 'expo-router';
+import React from 'react';
+import { ActivityIndicator, FlatList, Image, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
+import { HospitalFilters } from '../../components/HospitalFilters';
+import { useHospitals } from '../../hooks/useHospitals';
+import { Hospital } from '../../types/api';
 
-export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
+type FilterForm = {
+  city?: string;
+  specialization?: string;
+  treatsChildren?: boolean;
+  fulltext?: string;
+};
+
+export default function HospitalsScreen() {
+  const [filters, setFilters] = React.useState<FilterForm>({});
+
+  const {
+    data,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetching,     // refetch/next page prebieha
+    isLoading,      // len úplne prvé načítanie
+    isError,
+    error,
+    refetch,
+  } = useHospitals(filters);
+
+  const hospitals: Hospital[] = data?.pages.flatMap((p: any) => p['hydra:member']) ?? [];
+
+  const loadMore = () => {
+    if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+  };
+
+  const renderHospital = ({ item }: { item: Hospital }) => (
+    <Link href={`/hospital-detail/${item.id}`} asChild>
+      <TouchableOpacity className="bg-white p-4 mb-2 rounded-lg shadow-sm border border-gray-100">
+        <View className="flex-row items-center">
+          {item.thumbnail && (
+            <Image
+              source={{ uri: `https://moj.agel.sk${item.thumbnail.url}` }}
+              className="w-16 h-16 rounded-lg mr-4"
             />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+          )}
+          <View className="flex-1">
+            <Text className="text-lg font-semibold">{item.name}</Text>
+            <Text className="text-gray-600">
+              {item.address.street}, {item.address.city}
+            </Text>
+            {item.nextAvailableSlot && (
+              <Text className="text-green-600 text-sm mt-1">
+                Najbližší voľný termín: {new Date(item.nextAvailableSlot).toLocaleDateString()}
+              </Text>
+            )}
+          </View>
+        </View>
+      </TouchableOpacity>
+    </Link>
+  );
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  const renderFooter = () =>
+    isFetchingNextPage ? (
+      <View className="py-4"><ActivityIndicator size="small" /></View>
+    ) : null;
+
+  // 👇 vlastný stav pre "pull-to-refresh" – RefreshControl sa nezobrazí pri písaní filtrov
+  const [refreshing, setRefreshing] = React.useState(false);
+  const onRefresh = React.useCallback(async () => {
+    try {
+      setRefreshing(true);
+      await refetch({ cancelRefetch: false });
+    } finally {
+      setRefreshing(false);
+    }
+  }, [refetch]);
+
+  return (
+    <View className="flex-1 bg-gray-50">
+      <HospitalFilters onFiltersChange={setFilters} />
+
+      {isError ? (
+        <View className="flex-1 justify-center items-center p-4">
+          <Text className="text-red-500">Chyba: {(error as Error).message}</Text>
+        </View>
+      ) : isLoading && hospitals.length === 0 ? (
+        <View className="flex-1 justify-center items-center">
+          <ActivityIndicator size="large" />
+        </View>
+      ) : (
+        <>
+          {/* 👇 Inline loader len pri auto-refetchi (nie pri pull-to-refresh, nie pri načítaní ďalšej strany) */}
+          {isFetching && !refreshing && !isFetchingNextPage && hospitals.length > 0 ? (
+            <View className="py-2 items-center"><ActivityIndicator /></View>
+          ) : null}
+
+          <FlatList
+            data={hospitals}
+            renderItem={renderHospital}
+            keyExtractor={(item) => String(item.id)}
+            onEndReached={loadMore}
+            onEndReachedThreshold={0.5}
+            ListFooterComponent={renderFooter}
+            refreshControl={
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+            }
+            className="p-4"
+            keyboardShouldPersistTaps="handled"
+          />
+        </>
+      )}
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
-  },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
-});
