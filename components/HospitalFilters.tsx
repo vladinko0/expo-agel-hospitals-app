@@ -1,9 +1,9 @@
 // components/HospitalFilters.tsx
-import { zodResolver } from '@hookform/resolvers/zod';
+import {zodResolver} from '@hookform/resolvers/zod';
 import React from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
-import { Switch, Text, TextInput, View } from 'react-native';
-import { z } from 'zod';
+import {Controller, useForm, useWatch} from 'react-hook-form';
+import {Switch, Text, TextInput, View} from 'react-native';
+import {z} from 'zod';
 
 const filterSchema = z.object({
   city: z.string().optional(),
@@ -20,7 +20,7 @@ interface HospitalFiltersProps {
 export const HospitalFilters: React.FC<HospitalFiltersProps> = ({
   onFiltersChange,
 }) => {
-  const { control } = useForm<FilterForm>({
+  const {control} = useForm<FilterForm>({
     resolver: zodResolver(filterSchema),
     defaultValues: {
       city: '',
@@ -32,11 +32,17 @@ export const HospitalFilters: React.FC<HospitalFiltersProps> = ({
     shouldUnregister: false,
   });
 
-  const values = useWatch({ control });
+  const values = useWatch({control});
 
   React.useEffect(() => {
     const t = setTimeout(() => {
-      onFiltersChange(values as FilterForm);
+      const sanitized: FilterForm = {
+        city: values.city?.trim() || undefined,
+        specialization: values.specialization?.trim() || undefined,
+        fulltext: values.fulltext?.trim() || undefined,
+        treatsChildren: values.treatsChildren ? true : undefined,
+      };
+      onFiltersChange(sanitized);
     }, 300);
     return () => clearTimeout(t);
   }, [values, onFiltersChange]);
@@ -61,7 +67,7 @@ export const HospitalFilters: React.FC<HospitalFiltersProps> = ({
           <Controller
             control={control}
             name="fulltext"
-            render={({ field: { onChange, value } }) => (
+            render={({field: {onChange, value}}) => (
               <TextInput
                 className={inputBase}
                 placeholder="Názov nemocnice, oddelenia…"
@@ -80,7 +86,7 @@ export const HospitalFilters: React.FC<HospitalFiltersProps> = ({
           <Controller
             control={control}
             name="city"
-            render={({ field: { onChange, value } }) => (
+            render={({field: {onChange, value}}) => (
               <TextInput
                 className={inputBase}
                 placeholder="Napr. Bratislava"
@@ -99,7 +105,7 @@ export const HospitalFilters: React.FC<HospitalFiltersProps> = ({
           <Controller
             control={control}
             name="specialization"
-            render={({ field: { onChange, value } }) => (
+            render={({field: {onChange, value}}) => (
               <TextInput
                 className={inputBase}
                 placeholder="Napr. ortopédia, gynekológia…"
@@ -123,7 +129,7 @@ export const HospitalFilters: React.FC<HospitalFiltersProps> = ({
           <Controller
             control={control}
             name="treatsChildren"
-            render={({ field: { onChange, value } }) => (
+            render={({field: {onChange, value}}) => (
               <Switch value={!!value} onValueChange={onChange} />
             )}
           />
