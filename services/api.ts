@@ -1,8 +1,12 @@
+// services/api.ts
 import { AmbulanceListResponse, Hospital, HospitalListResponse } from '../types/api';
 
 const API_BASE_URL = 'https://moj.agel.sk/api/v1/public';
 
-export const fetchHospitals = async (page: number, filters?: any): Promise<HospitalListResponse> => {
+export const fetchHospitals = async (
+  page: number,
+  filters?: any,
+): Promise<HospitalListResponse> => {
   const queryParams = new URLSearchParams({
     page: page.toString(),
     itemsPerPage: '10',
@@ -24,7 +28,10 @@ export const fetchHospital = async (id: string): Promise<Hospital> => {
   return response.json();
 };
 
-export const fetchAmbulances = async (hospitalId: string, page: number): Promise<AmbulanceListResponse> => {
+export const fetchAmbulances = async (
+  hospitalId: string,
+  page: number,
+): Promise<AmbulanceListResponse> => {
   const queryParams = new URLSearchParams({
     hospital: hospitalId,
     page: page.toString(),
