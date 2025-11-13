@@ -1,35 +1,41 @@
-import { fireEvent, render } from '@testing-library/react-native';
-import React from 'react';
-import { HospitalFilters } from '../HospitalFilters';
+import {fireEvent, render, waitFor} from '@testing-library/react-native';
+import {HospitalFilters} from '../HospitalFilters';
 
 describe('HospitalFilters', () => {
-  it('renders correctly', () => {
-    const mockOnFiltersChange = jest.fn();
-    const { getByPlaceholderText } = render(
-      <HospitalFilters onFiltersChange={mockOnFiltersChange} />
-    );
-
-    expect(getByPlaceholderText('Fulltextové vyhľadávanie')).toBeTruthy();
-    expect(getByPlaceholderText('Mesto')).toBeTruthy();
-    expect(getByPlaceholderText('Špecializácia')).toBeTruthy();
+  beforeAll(() => {
+    jest.useFakeTimers();
   });
 
-  it('calls onFiltersChange when input changes', () => {
+  it('renders correctly', () => {
     const mockOnFiltersChange = jest.fn();
-    const { getByPlaceholderText } = render(
-      <HospitalFilters onFiltersChange={mockOnFiltersChange} />
+    const {getByPlaceholderText} = render(
+      <HospitalFilters onFiltersChange={mockOnFiltersChange} />,
     );
 
-    const cityInput = getByPlaceholderText('Mesto');
+    // Placeholdery musia sedieť s komponentom
+    expect(getByPlaceholderText('Názov nemocnice, oddelenia…')).toBeTruthy();
+    expect(getByPlaceholderText('Napr. Bratislava')).toBeTruthy();
+    expect(getByPlaceholderText('Napr. ortopédia, gynekológia…')).toBeTruthy();
+  });
+
+  it('calls onFiltersChange when city input changes', async () => {
+    const mockOnFiltersChange = jest.fn();
+    const {getByPlaceholderText} = render(
+      <HospitalFilters onFiltersChange={mockOnFiltersChange} />,
+    );
+
+    const cityInput = getByPlaceholderText('Napr. Bratislava');
     fireEvent.changeText(cityInput, 'Bratislava');
 
-    // Funkcia by mala byť volaná asynchronne
-    setTimeout(() => {
+    // posunieme čas o 300 ms kvôli debounce v useEffect
+    jest.advanceTimersByTime(300);
+
+    await waitFor(() => {
       expect(mockOnFiltersChange).toHaveBeenCalledWith(
         expect.objectContaining({
-          city: 'Bratislava'
-        })
+          city: 'Bratislava',
+        }),
       );
-    }, 100);
+    });
   });
 });

@@ -37,10 +37,8 @@ export const fetchHospitals = async (
     const asNumber = Number(spec);
 
     if (!Number.isNaN(asNumber)) {
-      // špecializácia zadaná ako ID kategórie
       queryParams.append('ambulances.procedures.categories[]', spec);
     } else {
-      // fallback – textová špecializácia ide do fulltextu
       queryParams.append('fulltext', spec);
     }
   }
@@ -92,5 +90,30 @@ export const fetchAmbulances = async (
   if (!response.ok) {
     throw new Error('Network response was not ok');
   }
+  return response.json();
+};
+
+// DOPLNENÉ: pre useSpecializationHospitalIds – volanie podľa názvu ambulancie
+export const fetchAmbulancesBySpecialization = async (
+  specialization: string,
+): Promise<AmbulanceListResponse> => {
+  const queryParams = new URLSearchParams({
+    name: specialization,
+    itemsPerPage: '100',
+  });
+
+  const url = `${API_BASE_URL}/ambulances?${queryParams.toString()}`;
+
+  const response = await fetch(url);
+  if (!response.ok) {
+    console.warn(
+      'fetchAmbulancesBySpecialization error',
+      response.status,
+      response.statusText,
+      url,
+    );
+    throw new Error('Network response was not ok');
+  }
+
   return response.json();
 };
